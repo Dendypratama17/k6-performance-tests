@@ -1,0 +1,31 @@
+name: k6
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: Load profile
+        type: choice
+        options: [smoke, load, stress, spike, soak]
+        default: smoke
+
+jobs:
+  perf:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: grafana/setup-k6-action@v1
+      - name: Run k6 (${{ inputs.profile || 'smoke' }})
+        run: k6 run -e PROFILE=${{ inputs.profile || 'smoke' }} tests/pizza-recommendation.js
+      - name: Publish job summary
+        if: always()
+        run: cat results/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: k6-summary
+          path: results/
